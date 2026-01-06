@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🧠 Neon Mind Reading Magic Game</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --neon-red:#ff1a1a;
+  --neon-gold:#ffd700;
+  --bg-light:#f2f2f2;
+  --card-light:#fff;
+  --text-light:#111;
+  --bg-dark:#000;
+  --card-dark:#111;
+  --text-dark:#fff;
+  --muted:#888;
+}
+body{margin:0;font-family:'Orbitron',sans-serif;transition:.3s;display:flex;justify-content:center;align-items:center;height:100vh;}
+body.light{background:var(--bg-light);color:var(--text-light);}
+body.dark{background:var(--bg-dark);color:var(--text-dark);}
+.app{width:95%;max-width:420px;margin:16px;border-radius:20px;padding:20px;display:flex;flex-direction:column;box-shadow:0 0 20px var(--neon-red),0 0 40px var(--neon-gold);transition:.3s;}
+body.light .app{background:var(--card-light);color:var(--text-light);}
+body.dark .app{background:var(--card-dark);color:var(--text-dark);}
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+.header{font-size:24px;font-weight:700;background:linear-gradient(45deg,var(--neon-red),var(--neon-gold));-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.toggle{cursor:pointer;font-size:18px;color:var(--neon-red);}
+.stats{display:flex;justify-content:space-between;font-size:14px;margin:8px 0;}
+.stage{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;font-size:22px;padding:16px;background:linear-gradient(90deg,var(--neon-red),var(--neon-gold));-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.timer{text-align:center;font-size:16px;font-weight:700;margin-bottom:6px;background:linear-gradient(90deg,var(--neon-red),var(--neon-gold));-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.progress-container{width:100%;height:10px;background:#222;border-radius:10px;margin:10px 0;overflow:hidden;}
+.progress-bar{height:100%;width:0%;background:linear-gradient(90deg,var(--neon-red),var(--neon-gold));box-shadow:0 0 10px var(--neon-red),0 0 20px var(--neon-gold);transition:0.25s;animation:flash 1s linear infinite;}
+@keyframes flash{0%,100%{opacity:1;}50%{opacity:0.5;}}
+button.main{border:none;padding:14px;border-radius:999px;font-size:18px;font-weight:700;cursor:pointer;margin:10px;background:linear-gradient(45deg,var(--neon-red),var(--neon-gold));color:#000;box-shadow:0 0 10px var(--neon-red),0 0 20px var(--neon-gold);transition:.3s;}
+button.main:hover{transform:scale(1.05);box-shadow:0 0 20px var(--neon-red),0 0 40px var(--neon-gold);}
+.result{text-align:center;font-size:38px;font-weight:700;margin-top:10px;background:linear-gradient(90deg,var(--neon-red),var(--neon-gold));-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.footer{text-align:center;font-size:12px;color:var(--muted);margin-top:6px;}
+.confetti{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;overflow:hidden;z-index:9999;}
+.confetti-piece{position:absolute;width:8px;height:8px;opacity:0.9;animation:fall 2s linear forwards;}
+@keyframes fall{0%{transform:translateY(0) rotate(0deg);}100%{transform:translateY(100vh) rotate(360deg);opacity:0;}}
+@media(max-width:400px){.stage{font-size:18px;} button.main{font-size:16px;padding:12px;}}
+</style>
+</head>
+<body class="light">
+<div class="app" id="app">
+
+  <div class="topbar">
+    <div class="header">🧠 Neon Mind Reading</div>
+    <div class="toggle" onclick="toggleTheme()">🌙</div>
+  </div>
+
+  <div class="stats">
+    <div>🏆 <span id="score">0</span></div>
+    <div>🏅 Lv <span id="level">1</span></div>
+  </div>
+
+  <div class="stage" id="stage">
+    <div id="textStage">Tap START or swipe 👉</div>
+  </div>
+
+  <div class="progress-container">
+    <div class="progress-bar" id="progressBar"></div>
+  </div>
+
+  <div class="timer" id="timer"></div>
+
+  <button class="main" id="btn" onclick="next()">START</button>
+  <button class="main" onclick="resetGame()">♻ Reset Score</button>
+
+  <div class="result" id="result"></div>
+  <div class="footer" id="achievement">Ready to be amazed!</div>
+</div>
+
+<div class="confetti" id="confetti"></div>
+
+<script>
+// GAME STATE
+let score=0, level=1, trickIndex=0, stepIndex=-1, challenge=true;
+let time=0, timerInt=null;
+const stage=document.getElementById("textStage");
+const btn=document.getElementById("btn");
+const scoreEl=document.getElementById("score");
+const levelEl=document.getElementById("level");
+const resultEl=document.getElementById("result");
+const confettiEl=document.getElementById("confetti");
+const progressBar=document.getElementById("progressBar");
+
+// TRICKS ARRAY INCLUDING DOB MAGIC
+const tricks=[
+  {steps:["Think of any number 1-100 🤯","Multiply by 3","Add 12","Divide by 3","Subtract the original number"], result:"4"},
+  {steps:["Pick a number 1-50 🧠","Times 5","Add 25","Divide by 5","Subtract the original number"], result:"5"},
+  {steps:["Choose a number 10-99 🔥","Multiply by 7","Add 21","Divide by 7","Subtract the original number"], result:"3"},
+  // DOB TRICK
+  {steps:[
+    "Multiply your birth month by 5",
+    "Add 6",
+    "Multiply by 4",
+    "Add your birth day",
+    "Multiply by 2",
+    "Subtract 40",
+    "Multiply by 50",
+    "Add last 2 digits of your birth year",
+    "Result is your magic number!"
+  ],
+  result:"🎉 Magic reveals your DOB! Use the number to decode month/day/year."}
+];
+
+// CONFETTI
+function throwConfetti(){
+  for(let i=0;i<50;i++){
+    const c=document.createElement("div");
+    c.className="confetti-piece";
+    c.style.left=Math.random()*100+"%";
+    c.style.background=["#ff1a1a","#ffd700","#ff8000","#ff4d4d"][Math.floor(Math.random()*4)];
+    confettiEl.appendChild(c);
+    setTimeout(()=>c.remove(),2000);
+  }
+}
+
+// UPDATE PROGRESS BAR
+function updateProgress(){
+  const trick=tricks[trickIndex];
+  progressBar.style.width=((stepIndex+1)/trick.steps.length*100)+"%";
+}
+
+// GAME LOGIC
+function next(){
+  const trick=tricks[trickIndex];
+  if(stepIndex<trick.steps.length-1){
+    stepIndex++;
+    stage.textContent=trick.steps[stepIndex];
+    btn.textContent="NEXT";
+    updateProgress();
+    if(stepIndex===0) startTimer();
+    return;
+  }
+
+  clearInterval(timerInt);
+  stage.textContent="✨ Mind Read Result ✨";
+  resultEl.textContent=trick.result;
+  score+=15; level=Math.floor(score/45)+1; scoreEl.textContent=score; levelEl.textContent=level;
+  progressBar.style.width="100%";
+  throwConfetti();
+
+  setTimeout(()=>{
+    trickIndex=(trickIndex+1)%tricks.length; stepIndex=-1;
+    stage.textContent="Next mind reading trick ready!";
+    resultEl.textContent="";
+    progressBar.style.width="0%";
+    btn.textContent="START";
+  },2500);
+}
+
+// TIMER
+function startTimer(){
+  if(!challenge) return;
+  clearInterval(timerInt); // stop any previous timer
+  time = 10;
+  timerEl.textContent = "⏱️ " + time + "s";
+
+  timerInt = setInterval(() => {
+    time--;
+    if(time <= 0){
+      clearInterval(timerInt); // stop interval immediately
+      timerEl.textContent = "⏱️ 0s"; // show 0, not negative
+      stage.textContent = "⛔ Time up!";
+      btn.textContent = "RETRY";
+      stepIndex = -1;
+      progressBar.style.width = "0%";
+      return; // exit so time doesn't go negative
+    }
+    timerEl.textContent = "⏱️ " + time + "s";
+  }, 1000);
+}
+
+
+// THEME TOGGLE
+function toggleTheme(){
+  document.body.classList.toggle("dark");
+  document.body.classList.toggle("light");
+}
+
+// RESET
+function resetGame(){score=0; level=1; scoreEl.textContent=score; levelEl.textContent=level; progressBar.style.width="0%"; localStorage.clear();}
+
+// SWIPE
+let sx=0;
+document.getElementById("app").addEventListener("touchstart",e=>sx=e.touches[0].clientX);
+document.getElementById("app").addEventListener("touchend",e=>{
+  if(sx-e.changedTouches[0].clientX>50) next();
+});
+</script>
+</body>
+</html>
